@@ -167,5 +167,23 @@ int Sysdeps<VmUnmap>::operator()(void *pointer, size_t size) {
 int Sysdeps<ClockGet>::operator()(int, time_t *, long *) {
 	return ENOSYS;
 }
-
+int Sysdeps<Sleep>::operator()(time_t *secs, long *nanos) {
+	long ms = *secs * 1000 + (*nanos + 999999) / 1000000;
+	long r = syscall1(SYS_SLEEP, ms);
+	if (r < 0)
+		return -r;
+	*secs = 0;
+	*nanos = 0;
+	return 0;
+}
+int Sysdeps<Waitpid>::operator()(pid_t pid, int *status, int flags, struct rusage *, pid_t *ret_pid) {
+	int code = 0;
+	long r = syscall3(SYS_WAIT, pid, (long)&code, flags);
+	if (r < 0)
+		return -r;
+	if (r > 0 && status)
+		*status = (code & 0xff) << 8;
+	*ret_pid = r;
+	return 0;
+}
 } // namespace mlibc

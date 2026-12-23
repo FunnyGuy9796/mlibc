@@ -21,7 +21,9 @@ struct GloopSysdepTags :
 	Open,
 	VmMap,
 	VmUnmap,
-	ClockGet
+	ClockGet,
+	Sleep,
+	Waitpid
 {};
 
 template<typename Tag>

@@ -13,6 +13,7 @@ rtld_include_dirs += include_directories('include')
 libc_sources += files(
 	'entry.cpp',
 	'sysdeps.cpp',
+	'gloop.cpp',
 )
 libc_include_dirs += include_directories('include')
 # ANCHOR_END: sources-and-includes
@@ -73,6 +74,7 @@ if not no_headers
 		subdir: 'abi-bits',
 		follow_symlinks: true
 	)
+	install_headers('include/sys/gloop.h', subdir: 'sys')
 endif
 # ANCHOR_END: abi-includes
 
