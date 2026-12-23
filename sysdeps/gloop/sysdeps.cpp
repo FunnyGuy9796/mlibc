@@ -1,0 +1,171 @@
+#include "mlibc/tcb.hpp"
+#include <abi-bits/errno.h>
+#include <bits/ensure.h>
+#include <mlibc/all-sysdeps.hpp>
+#include <string.h>
+#include "../../../../../../src/userspace/syscall_nums.h"
+
+// ANCHOR: stub
+#define STUB()                                                                                     \
+	({                                                                                             \
+		__ensure(!"STUB function was called");                                                     \
+		__builtin_unreachable();                                                                   \
+	})
+// ANCHOR_END: stub
+
+static long syscall1(long n, long a1) {
+    long ret;
+
+    __asm__ volatile ("syscall"
+        : "=a"(ret), "+D"(a1)
+        : "a"(n)
+        : "rcx", "rdx", "r8", "r9", "r10", "r11", "rsi", "memory");
+
+    return ret;
+}
+
+static long syscall2(long n, long a1, long a2) {
+    long ret;
+
+    __asm__ volatile ("syscall"
+        : "=a"(ret), "+D"(a1), "+S"(a2)
+        : "a"(n)
+        : "rcx", "rdx", "r8", "r9", "r10", "r11", "memory");
+
+    return ret;
+}
+
+static long syscall3(long n, long a1, long a2, long a3) {
+    long ret;
+
+    __asm__ volatile ("syscall"
+        : "=a"(ret), "+D"(a1), "+S"(a2), "+d"(a3)
+        : "a"(n)
+        : "rcx", "r8", "r9", "r10", "r11", "memory");
+
+    return ret;
+}
+
+static long syscall4(long n, long a1, long a2, long a3, long a4) {
+    long ret;
+    register long r10 __asm__("r10") = a4;
+
+    __asm__ volatile ("syscall"
+        : "=a"(ret), "+D"(a1), "+S"(a2), "+d"(a3), "+r"(r10)
+        : "a"(n)
+        : "rcx", "r8", "r9", "r11", "memory");
+
+    return ret;
+}
+
+static long syscall6(long n, long a1, long a2, long a3, long a4, long a5, long a6) {
+    long ret;
+    register long r10 __asm__("r10") = a4;
+    register long r8  __asm__("r8")  = a5;
+    register long r9  __asm__("r9")  = a6;
+
+    __asm__ volatile ("syscall"
+        : "=a"(ret), "+D"(a1), "+S"(a2), "+d"(a3), "+r"(r10), "+r"(r8), "+r"(r9)
+        : "a"(n)
+        : "rcx", "r11", "memory");
+
+    return ret;
+}
+
+namespace mlibc {
+
+void Sysdeps<LibcPanic>::operator()() {
+	sysdep<LibcLog>("!!! mlibc panic !!!");
+	sysdep<Exit>(-1);
+	__builtin_trap();
+}
+
+void Sysdeps<LibcLog>::operator()(const char *msg) {
+	ssize_t unused;
+	sysdep<Write>(2, msg, strlen(msg), &unused);
+}
+
+int Sysdeps<Isatty>::operator()(int fd) {
+	return (fd >= 0 && fd <= 2) ? 0 : ENOTTY;
+}
+
+int Sysdeps<Write>::operator()(int fd, const void *buf, size_t count, ssize_t *bytes_written) {
+	long r = syscall3(SYS_WRITE, fd, (long)buf, count);
+	if (r < 0)
+		return -r;
+	*bytes_written = r;
+	return 0;
+}
+
+int Sysdeps<TcbSet>::operator()(void *pointer) {
+	long r = syscall3(SYS_SET_FS_BASE, (long)pointer, 0, 0);
+	
+	return r < 0 ? -r : 0;
+}
+
+int Sysdeps<AnonAllocate>::operator()(size_t size, void **pointer) {
+	return sysdep<VmMap>(nullptr, size, PROT_READ | PROT_WRITE,
+			MAP_PRIVATE | MAP_ANONYMOUS, -1, 0, pointer);
+}
+
+int Sysdeps<AnonFree>::operator()(void *pointer, size_t size) {
+	return sysdep<VmUnmap>(pointer, size);
+}
+
+int Sysdeps<Seek>::operator()(int fd, off_t offset, int whence, off_t *new_offset) {
+	long r = syscall3(SYS_SEEK, fd, offset, whence);
+	if (r < 0)
+		return -r;
+	*new_offset = r;
+	return 0;
+}
+
+void Sysdeps<Exit>::operator()(int status) {
+	syscall1(SYS_EXIT, status);
+	__builtin_unreachable();
+}
+
+// ANCHOR: stubbed-sysdep
+int Sysdeps<Close>::operator()(int fd) {
+	long r = syscall1(SYS_CLOSE, fd);
+	return r < 0 ? -r : 0;
+}
+// ANCHOR_END: stubbed-sysdep
+
+int Sysdeps<FutexWake>::operator()(int *, bool) {
+	STUB();
+}
+int Sysdeps<FutexWait>::operator()(int *, int, timespec const *) {
+	syscall1(SYS_SLEEP, 1);
+}
+int Sysdeps<Read>::operator()(int fd, void *buf, size_t count, ssize_t *bytes_read) {
+	long r = syscall3(SYS_READ, fd, (long)buf, count);
+	if (r < 0)
+		return -r;
+	*bytes_read = r;
+	return 0;
+}
+int Sysdeps<Open>::operator()(const char *path, int flags, unsigned int mode, int *fd) {
+	(void)mode;
+	long r = syscall3(SYS_OPEN, (long)path, flags, 0);
+	if (r < 0)
+		return -1;
+	*fd = r;
+	return 0;
+}
+int Sysdeps<VmMap>::operator()(void *hint, size_t size, int prot, int flags, int fd, off_t offset, void **window) {
+	long r = syscall6(SYS_MMAP, (long)hint, size, prot, flags, fd, offset);
+	if (r < 0)
+		return -r;
+	*window = (void *)r;
+	return 0;
+}
+int Sysdeps<VmUnmap>::operator()(void *pointer, size_t size) {
+	long r = syscall3(SYS_MUNMAP, (long)pointer, size, 0);
+	return r < 0 ? -r : 0;
+}
+int Sysdeps<ClockGet>::operator()(int, time_t *, long *) {
+	return ENOSYS;
+}
+
+} // namespace mlibc
