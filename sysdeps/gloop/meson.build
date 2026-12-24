@@ -74,7 +74,10 @@ if not no_headers
 		subdir: 'abi-bits',
 		follow_symlinks: true
 	)
-	install_headers('include/sys/gloop.h', subdir: 'sys')
+	install_headers(
+		'include/sys/gloop.h',
+		'include/sys/fbinfo.h',
+	subdir: 'sys')
 endif
 # ANCHOR_END: abi-includes
 

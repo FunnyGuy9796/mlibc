@@ -185,8 +185,13 @@ int Sysdeps<VmUnmap>::operator()(void *pointer, size_t size) {
 	long r = syscall3(SYS_MUNMAP, (long)pointer, size, 0);
 	return r < 0 ? -r : 0;
 }
-int Sysdeps<ClockGet>::operator()(int, time_t *, long *) {
-	return ENOSYS;
+int Sysdeps<ClockGet>::operator()(int clock, time_t *secs, long *nanos) {
+	long r = syscall1(SYS_CLOCK_GET, (long)clock);
+	if (r < 0)
+		return -r;
+	*secs = r / 1000000000L;
+	*nanos = r % 1000000000L;
+	return 0;
 }
 int Sysdeps<Sleep>::operator()(time_t *secs, long *nanos) {
 	long ms = *secs * 1000 + (*nanos + 999999) / 1000000;
