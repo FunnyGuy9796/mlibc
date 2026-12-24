@@ -4,6 +4,7 @@
 #include <mlibc/all-sysdeps.hpp>
 #include <string.h>
 #include "../../../../../../src/userspace/syscall_nums.h"
+#include "../../../../../../src/fs/kstat.h"
 
 // ANCHOR: stub
 #define STUB()                                                                                     \
@@ -152,6 +153,26 @@ int Sysdeps<Open>::operator()(const char *path, int flags, unsigned int mode, in
 		return -1;
 	*fd = r;
 	return 0;
+}
+int Sysdeps<Stat>::operator()(fsfd_target target, int fd, const char *path, int flags, struct stat *out) {
+    struct kstat st;
+    long ret;
+    if (target == fsfd_target::fd)
+        ret = syscall2(SYS_FSTAT, fd, (long)&st);
+    else if (target == fsfd_target::path || (target == fsfd_target::fd_path && fd == AT_FDCWD))
+        ret = syscall2(SYS_STAT, (long)path, (long)&st);
+    else
+        return ENOSYS;
+    if (ret < 0)
+        return -ret;
+    memset(out, 0, sizeof(*out));
+    out->st_ino = st.ino;
+    out->st_size = st.size;
+    out->st_nlink = 1;
+    out->st_blksize = 4096;
+    out->st_blocks = (st.size + 511) / 512;
+    out->st_mode = st.type == V_DIR ? S_IFDIR | 0755 : st.type == V_DEV ? S_IFCHR | 0666 : S_IFREG | 0644;
+    return 0;
 }
 int Sysdeps<VmMap>::operator()(void *hint, size_t size, int prot, int flags, int fd, off_t offset, void **window) {
 	long r = syscall6(SYS_MMAP, (long)hint, size, prot, flags, fd, offset);

@@ -19,6 +19,7 @@ struct GloopSysdepTags :
 	FutexWait,
 	Read,
 	Open,
+	Stat,
 	VmMap,
 	VmUnmap,
 	ClockGet,
