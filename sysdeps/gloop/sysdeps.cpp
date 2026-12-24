@@ -150,7 +150,7 @@ int Sysdeps<Open>::operator()(const char *path, int flags, unsigned int mode, in
 	(void)mode;
 	long r = syscall3(SYS_OPEN, (long)path, flags, 0);
 	if (r < 0)
-		return -1;
+		return -r;
 	*fd = r;
 	return 0;
 }
